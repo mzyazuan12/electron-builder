@@ -5630,7 +5630,7 @@
       },
       "type": "object"
     },
-    "Omit<MirrorOptions,\"customFilename\"|\"customDir\"|\"customVersion\">": {
+    "Omit<MirrorOptions,\"customDir\"|\"customFilename\"|\"customVersion\">": {
       "additionalProperties": false,
       "properties": {
         "mirror": {

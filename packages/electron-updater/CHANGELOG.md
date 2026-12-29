@@ -1,5 +1,45 @@
 ## 7.0.0-alpha.13
 
+## 7.0.0-alpha.18
+### Major Changes
+
+- Feat(updater)!: electron-updater and builder-util-runtime are ES modules with named exports only: `import { autoUpdater } from "electron-updater"`. The default import that ES modules used with electron-updater 6 (`import electronUpdater from "electron-updater"`) fails to load. An ES-module or bundled main process loads them, and an unbundled CommonJS main process loads them with `require()` on Electron 34.5 and later. On earlier versions, `require("electron-updater")` throws `ERR_REQUIRE_ESM`: bundle the main process, load it with `await import("electron-updater")` (Electron 28 and later), upgrade Electron, or keep electron-updater 6 with `"electronUpdaterCompatibility": ">=6"`. See https://www.electron.build/docs/migration/v27-runtime-changes#electron-updater-named-exports-only and https://www.electron.build/docs/migration/v27-runtime-changes#electron-updater-esm _[`#10821`](https://github.com/electron-userland/electron-builder/pull/10821) [`614db38`](https://github.com/electron-userland/electron-builder/commit/614db380a2b93e6886fa8e28bb5955099552aef8)_
+- Feat(updater)!: subclasses of `DebUpdater`, `RpmUpdater` and `PacmanUpdater` see a changed protected install API. `doInstall` / `doInstallAsync` are implemented by the shared Linux updater and run the plan each updater returns from `resolveInstallPlan(installerPath)`. `runCommandWithSudoIfNeeded(commandWithArgs, elevation)` takes the elevation that `resolveElevation()` returns and returns nothing, and `sudoWithArgs()` takes no argument. In plain JavaScript, a `runCommandWithSudoIfNeeded` call without an elevation throws a `TypeError`, which fails the install. See https://www.electron.build/docs/migration/v27-developer-changes#custom-electron-updater-subclasses _[`#10821`](https://github.com/electron-userland/electron-builder/pull/10821) [`614db38`](https://github.com/electron-userland/electron-builder/commit/614db380a2b93e6886fa8e28bb5955099552aef8)_
+
+### Minor Changes
+
+- Feat(mac): tell before the download when the current user cannot replace the app bundle _[`#10739`](https://github.com/electron-userland/electron-builder/pull/10739) [`754daa4`](https://github.com/electron-userland/electron-builder/commit/754daa45c548cea2080792931aa1cfd9013d70c9)_
+
+  When the current user cannot write to the app bundle or its folder (an app installed by an MDM tool or an administrator, from a `pkg`, or any app in `/Applications` for a standard user), Squirrel.Mac asks for an administrator's name and password once the update is downloaded; a user who has none can only cancel, and the `error` does not say why.
+
+  - `MacUpdater.installAccess()` reports `writable`, `administrator-required` or `read-only-volume` for the running app, without downloading or changing anything, so a managed build can hide its update UI. The `SquirrelMacEnableDirectContentsWrite` user default is honoured from Electron 44 on, as in Squirrel.Mac; an ACL that denies `delete_child` is not detected.
+  - `MacUpdater.allowAdministratorPrompt = false` (defaults to `true`, the behavior so far) makes `downloadUpdate` reject with `ERR_UPDATER_MAC_INSTALL_NEEDS_ADMINISTRATOR` before anything is downloaded or handed to Squirrel.Mac, so the prompt is never shown. With the default, a warning is logged before the download.
+  - An app on a read-only volume (started from its disk image, or translocated by macOS) no longer downloads an update that Squirrel.Mac refuses to install: `downloadUpdate` rejects with `ERR_UPDATER_MAC_READ_ONLY_VOLUME` before the download. With `autoInstallEvent: "manual"` it resolved before and now rejects.
+  - An app reaches `installAccess()` and `allowAdministratorPrompt` on the exported `autoUpdater` through `autoUpdater instanceof MacUpdater`.
+
+  See https://www.electron.build/docs/features/auto-update#macos-install-access
+
+### Patch Changes
+
+- Chore: the deprecation warnings for the `autoInstallOnAppQuit`, positional `quitAndInstall` and array `downloadUpdate()` shims, the session-end install warning, the hex sha512 debug message and the `electronUpdaterCompatibility` legacy pin warning name electron-updater 8 instead of v28 _[`#10839`](https://github.com/electron-userland/electron-builder/pull/10839) [`909fdcb`](https://github.com/electron-userland/electron-builder/commit/909fdcbb7ceb0092a3ade2f70bf12c19fe1cfefa)_
+- Fix(updater): on macOS, make `quitAndInstall()` wait for Squirrel.Mac to stage the latest download. Before, once one update had been staged, a later update check that downloaded again (the same version included) left `quitAndInstall()` quitting at once, so the app could relaunch on the old version. After, it quits when the latest download has been staged. _[`#10808`](https://github.com/electron-userland/electron-builder/pull/10808) [`a64aa25`](https://github.com/electron-userland/electron-builder/commit/a64aa2533488591f663f0d62e1b0dcd838c9f43f)_
+- Fix(updater): a multi-range differential download no longer falls back to a full download when copying unchanged data from the old installer takes more than 10 seconds after the server's answer ended; an answer that misses parts now falls back as soon as it has been read, instead of 10 seconds later _[`#10840`](https://github.com/electron-userland/electron-builder/pull/10840) [`2829c81`](https://github.com/electron-userland/electron-builder/commit/2829c81982bdda470c7cf23d19235769cb85b6cc)_
+- Fix(updater): the exported `autoUpdater` behaves like the updater it stands for: `instanceof`, the `in` operator, `Object.keys`, property descriptors and repeated reads of a method give the same results as on that updater; methods stay bound to the export, so `setInterval(autoUpdater.checkForUpdates, ms)` keeps working and a listener added with `autoUpdater.quitAndInstall` can be removed with it _[`#10795`](https://github.com/electron-userland/electron-builder/pull/10795) [`acc9f45`](https://github.com/electron-userland/electron-builder/commit/acc9f458ec821e5b8a563a0b8abc279de1e241d8)_
+- Fix(updater): electron-updater reads `stagingPercentage` from `latest*.yml` with `Number()`, so a fraction such as `12.5` is kept, and a string that `Number()` cannot read, such as `"10%"`, with `parseFloat`: the update rolls out to the percentage the string starts with, and a warning is logged. A value with no finite percentage in it, such as `"abc"`, a list or a mapping, offers the update to every user, with a warning _[`#10799`](https://github.com/electron-userland/electron-builder/pull/10799) [`94f5606`](https://github.com/electron-userland/electron-builder/commit/94f56067357d424dfcf6cb24d4eb773275a826dd)_
+- Fix(updater): the deprecated `NsisUpdater.verifyUpdateCodeSignature` and the protected `_verifyUpdateCodeSignature` keep the electron-updater 6 contract until electron-updater 8: a function assigned to either may resolve `null` (the file is verified), a failure message (any string, the empty one included) or a `VerifyUpdateFileResult`, and reading `_verifyUpdateCodeSignature` returns a function that resolves `null` or the failure message, with a warning once per updater instance. A subclass that redeclares `_verifyUpdateCodeSignature` as a class field, which is not called, gets a warning once per updater instance. A function assigned to either name that resolves `{ response: "success" }` after the function read from one of them resolved a failure message rejects the update. _[`#10811`](https://github.com/electron-userland/electron-builder/pull/10811) [`dbcfc63`](https://github.com/electron-userland/electron-builder/commit/dbcfc63d1b34fc6423c550828a8e14e8ae2bf944)_
+
+<details><summary>Updated 1 dependency</summary>
+
+<small>
+
+[`1b5f934`](https://github.com/electron-userland/electron-builder/commit/1b5f9343f2966163f285f28ef2a8770a291ef1d1) [`909fdcb`](https://github.com/electron-userland/electron-builder/commit/909fdcbb7ceb0092a3ade2f70bf12c19fe1cfefa) [`614db38`](https://github.com/electron-userland/electron-builder/commit/614db380a2b93e6886fa8e28bb5955099552aef8)
+
+</small>
+
+- `builder-util-runtime@10.0.0-alpha.18`
+
+</details>
+
 ## 7.0.0-alpha.17
 ### Major Changes
 

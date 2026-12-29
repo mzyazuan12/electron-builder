@@ -1,5 +1,28 @@
 # electron-publish
 
+## 27.0.0-alpha.19
+### Major Changes
+
+- Fix(publish)!: a GitHub `tagNamePrefix: ""` is used as written: releases are tagged `1.2.3`, and the default package URL of an `nsis-web` installer points at that tag (electron-builder 26 ignored an empty prefix and tagged `v1.2.3` unless `vPrefixedTagName` was `false`). `GithubOptions.vPrefixedTagName` is removed and a GitHub publish entry that sets it fails the build: set `tagNamePrefix` (default `"v"`); GitLab's `vPrefixedTagName` is unchanged. `electron-builder migrate-schema` rewrites `vPrefixedTagName` and leaves a GitHub `tagNamePrefix: ""` as it is, with an advisory to set `tagNamePrefix: "v"` to keep `v`-prefixed tags. See https://www.electron.build/docs/migration/v27-config-changes#githuboptions-gitlaboptions-vprefixedtagname _[`#10821`](https://github.com/electron-userland/electron-builder/pull/10821) [`614db38`](https://github.com/electron-userland/electron-builder/commit/614db380a2b93e6886fa8e28bb5955099552aef8)_
+
+### Patch Changes
+
+- Fix: build errors and warnings end with a link to the v27 migration section that describes them: the errors for a packaged file or a copied symlink whose real path is outside the workspace or the output (`ERR_ELECTRON_BUILDER_FILE_OUTSIDE_WORKSPACE`, `ERR_ELECTRON_BUILDER_PATH_OUTSIDE_ROOT`) and the warning for a kept symlink, the error for a host program that is not found, the error for a base64 certificate value that is not standard base64 (which never shows the value), the error for a Windows `ia32` or Linux `armv7l` build with Electron 44 or later, and the error for a macOS `productName` / `executableName` that needs filename sanitization. The warning that the `afterSign` hook is skipped because nothing was signed is logged once per process, with its link. A macOS `.app` bundle name that is not in NFD form warns once; signing with the bundled default macOS entitlements, or a MAS app with `@electron/osx-sign`'s `default.mas.plist`, is logged once at info level; and the warning about libraries that fail library validation is logged once per list of libraries, with its link. The warning for a desktop-entry field code such as `%F` in `linux.executableArgs` says to remove it: the `.desktop` `Exec` key passes the opened files to the app as `%U`. The error for a Windows build that writes `app-update.yml` without a `publisherName` says, for `win.sign.publisherName: null`, to remove it so that electron-builder derives the publisherName from the code signing certificate (when electron-builder signs with a certificate it can read), or to set a distinguished name. A core24 build that leaves `snapcraft.core24.plugs` unset, unless `confinement` is `classic`, logs once, at info level, that the app is launched with `--no-sandbox` under snap confinement. Every published package's `exports` map includes `./package.json`, so `require("<package>/package.json")` resolves. A `pkg` build whose `mac.sign` names an identity other than `-`, with no `pkg.identity`, no `CSC_NAME` that names the same identity and no `CSC_LINK`, warns once that the installer is signed with `pkg.identity`, `CSC_NAME` or the installer identity electron-builder finds. _[`#10812`](https://github.com/electron-userland/electron-builder/pull/10812) [`1b5f934`](https://github.com/electron-userland/electron-builder/commit/1b5f9343f2966163f285f28ef2a8770a291ef1d1)_
+- Fix(publish): a build that has a publish provider for a planned target (its target, platform or root `publish`, a token such as `GH_TOKEN` when none of them sets `publish`, or a snap target, which publishes to the Snap Store by default) but no publish policy warns once, at build start, when it runs for a CI tag, as an npm script named `release`, or on CI with a GitHub or Bitbucket provider, and the warning names `--publish` and the `publish` option of `build()`; a `publish` provider named like a policy (`always`, `onTag`, `onTagOrDraft`, `never`) fails the build with an error that points to `--publish`; `PUBLISH_FOR_PULL_REQUEST` publishes a pull-request build only when it is `true`, and the messages of a pull-request build say that `PUBLISH_FOR_PULL_REQUEST=true` publishes it and `CSC_FOR_PULL_REQUEST=true` signs its macOS app, each with your credentials; publishing to GitHub warns when an empty `tagNamePrefix` tags a release without the `v` that the CI tag or the releases of the repository carry; and the build warns when a target-level `publish` or a first provider with `publishAutoUpdate: false` decides the `app-update.yml` feed. _[`#10816`](https://github.com/electron-userland/electron-builder/pull/10816) [`5f01691`](https://github.com/electron-userland/electron-builder/commit/5f01691353426a2d8dcfdf905278b63e1a6f46ae)_
+
+<details><summary>Updated 2 dependencies</summary>
+
+<small>
+
+[`1b5f934`](https://github.com/electron-userland/electron-builder/commit/1b5f9343f2966163f285f28ef2a8770a291ef1d1) [`1b5f934`](https://github.com/electron-userland/electron-builder/commit/1b5f9343f2966163f285f28ef2a8770a291ef1d1) [`909fdcb`](https://github.com/electron-userland/electron-builder/commit/909fdcbb7ceb0092a3ade2f70bf12c19fe1cfefa) [`1e6d335`](https://github.com/electron-userland/electron-builder/commit/1e6d335870913bfeb2a80d8685ccc9bcb4b274c9) [`614db38`](https://github.com/electron-userland/electron-builder/commit/614db380a2b93e6886fa8e28bb5955099552aef8) [`42ed0a9`](https://github.com/electron-userland/electron-builder/commit/42ed0a992a5cb1663bdc5dc81a6c56b71a3cb475)
+
+</small>
+
+- `builder-util@27.0.0-alpha.19`
+- `builder-util-runtime@10.0.0-alpha.18`
+
+</details>
+
 ## 27.0.0-alpha.18
 ### Patch Changes
 
